@@ -1,0 +1,230 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===== Fonctions communes =====
+
+    // E-mail du compte connecté, en minuscules (les invitations sont enregistrées en minuscules)
+    function monEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    // L'utilisateur connecté est-il créateur ou organisateur de cet événement ?
+    function estOrganisateurDe(eventId) {
+      let e = get(/databases/$(database)/documents/events/$(eventId)).data;
+      return e.createur_id == request.auth.uid
+        || e.get('organisateurs_ids', []).hasAny([request.auth.uid]);
+    }
+
+    match /users/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid;
+      allow delete: if false;
+    }
+
+    match /events/{id} {
+
+      // ===== Fonctions utilitaires (réservées aux règles de cet événement) =====
+
+      // Le document de l'événement tel qu'il est AVANT l'écriture en cours
+      function evt() {
+        return get(/databases/$(database)/documents/events/$(id)).data;
+      }
+      // ... et tel qu'il sera APRÈS (utile quand réponse et compteur sont écrits ensemble)
+      function evtApres() {
+        return getAfter(/databases/$(database)/documents/events/$(id)).data;
+      }
+
+      // La réponse de l'utilisateur connecté à cet événement
+      function reponse() {
+        return /databases/$(database)/documents/events/$(id)/participants/$(request.auth.uid);
+      }
+      // A-t-il une place ("participe") avant / après l'écriture en cours ?
+      // Les anciennes réponses sans champ "statut" comptent comme "participe".
+      function aPlaceAvant() {
+        return exists(reponse()) && get(reponse()).data.get('statut', 'participe') == 'participe';
+      }
+      function aPlaceApres() {
+        return existsAfter(reponse()) && getAfter(reponse()).data.get('statut', 'participe') == 'participe';
+      }
+
+      // L'invitation de l'utilisateur connecté à CET événement (identifiant : "{événement}_{e-mail}")
+      function monInvitation() {
+        return /databases/$(database)/documents/invitations/$(id + '_' + monEmail());
+      }
+      function invitationAcceptee() {
+        return exists(monInvitation()) && get(monInvitation()).data.statut == 'acceptee';
+      }
+
+      function statutValide(s) {
+        return s in ['participe', 'peut_etre', 'ne_participe_pas'];
+      }
+
+      // Le compteur de l'événement doit varier EXACTEMENT du nombre de places prises ou libérées
+      // (avant/apres : la réponse prenait/prend-elle une place ?), sans jamais dépasser la limite.
+      function compteurOk(avant, apres) {
+        let variation = (apres ? 1 : 0) - (avant ? 1 : 0);
+        let nbAvant = evt().get('nb_participants', 0);
+        let nbApres = evtApres().get('nb_participants', 0);
+        return nbApres == nbAvant + variation
+          && (variation <= 0 || evt().get('limite', null) == null || nbApres <= evt().limite);
+      }
+
+      // Un utilisateur (non créateur) a le droit de modifier UNIQUEMENT le compteur de places,
+      // et seulement si sa propre réponse, écrite en même temps, le justifie.
+      function compteurSeulModifie() {
+        let variation = (aPlaceApres() ? 1 : 0) - (aPlaceAvant() ? 1 : 0);
+        let nbApres = request.resource.data.get('nb_participants', 0);
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nb_participants'])
+          && nbApres == resource.data.get('nb_participants', 0) + variation
+          && nbApres >= 0
+          && (variation <= 0 || resource.data.get('limite', null) == null || nbApres <= resource.data.limite);
+      }
+
+      // ===== Événement =====
+
+      allow read: if request.auth != null;
+
+      allow create: if request.auth != null
+        && request.resource.data.createur_id == request.auth.uid
+        && request.resource.data.organisateurs_ids is list
+        && request.resource.data.acces in ['ouvert', 'ferme']
+        && request.resource.data.nb_participants == 0
+        && (
+          (request.resource.data.acces == 'ouvert' && request.resource.data.limite == null)
+          || (request.resource.data.acces == 'ferme'
+              && request.resource.data.limite is int
+              && request.resource.data.limite >= 1)
+        );
+
+      allow update: if request.auth != null && (
+        // le créateur modifie son événement (sans toucher au compteur de places)
+        (resource.data.createur_id == request.auth.uid
+          && request.resource.data.createur_id == resource.data.createur_id
+          && request.resource.data.get('nb_participants', 0) == resource.data.get('nb_participants', 0))
+        // ou n'importe quel utilisateur connecté, pour le compteur uniquement
+        || compteurSeulModifie()
+      );
+
+      allow delete: if request.auth != null
+        && resource.data.createur_id == request.auth.uid;
+
+      // ===== Réponses des participants =====
+      match /participants/{uid} {
+        allow read: if request.auth != null;
+
+        // Première réponse
+        allow create: if request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'username', 'statut', 'joined_at'])
+          && statutValide(request.resource.data.statut)
+
+          // Le créateur et les organisateurs ne répondent pas à leur propre événement
+          && evt().createur_id != request.auth.uid
+          && !evt().get('organisateurs_ids', []).hasAny([request.auth.uid])
+
+          // L'événement ne doit pas être terminé
+          && evt().fin > request.time
+
+          // Événement fermé : il faut avoir accepté une invitation (par e-mail ou avec le code).
+          // Pour que les événements fermés restent accessibles à tous, supprimez cette ligne.
+          && (evt().get('acces', 'ouvert') == 'ouvert' || invitationAcceptee())
+
+          // Le compteur de places doit suivre (et la limite être respectée)
+          && compteurOk(false, request.resource.data.statut == 'participe');
+
+        // Changement de réponse : seul le statut peut changer
+        allow update: if request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut'])
+          && statutValide(request.resource.data.statut)
+          && evt().fin > request.time
+          && compteurOk(
+               resource.data.get('statut', 'participe') == 'participe',
+               request.resource.data.statut == 'participe'
+             );
+
+        // Retrait de sa réponse : libère la place si elle en prenait une
+        allow delete: if request.auth != null
+          && request.auth.uid == uid
+          && compteurOk(resource.data.get('statut', 'participe') == 'participe', false);
+      }
+    }
+
+    // ===== Invitations : invitations/{événement}_{e-mail} =====
+    match /invitations/{invId} {
+      // Lecture d'un document précis. "resource == null" (document inexistant) est autorisé :
+      // sans cela, demander « ai-je une invitation ? » serait refusé quand la réponse est « non ».
+      allow get: if request.auth != null && (
+        resource == null
+        || resource.data.email == monEmail()
+        || estOrganisateurDe(resource.data.event_id)
+      );
+
+      // Listes : l'invité voit les siennes (requête sur son e-mail),
+      // les organisateurs voient celles de leur événement (requête sur event_id)
+      allow list: if request.auth != null && (
+        resource.data.email == monEmail()
+        || estOrganisateurDe(resource.data.event_id)
+      );
+
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly([
+             'event_id', 'event_titre', 'event_debut', 'event_fin', 'event_lieu',
+             'email', 'canal', 'statut', 'invite_par', 'invite_par_nom', 'created_at', 'code'
+           ])
+        && request.resource.data.created_at == request.time
+        // Identifiant imposé : un seul document par (événement, adresse), retrouvable par les règles
+        && invId == request.resource.data.event_id + '_' + request.resource.data.email
+        && request.resource.data.email == request.resource.data.email.lower()
+        && (
+          // 1. Un organisateur invite quelqu'un par e-mail
+          (request.resource.data.canal == 'email'
+            && request.resource.data.statut == 'en_attente'
+            && request.resource.data.invite_par == request.auth.uid
+            && estOrganisateurDe(request.resource.data.event_id)
+            && get(/databases/$(database)/documents/events/$(request.resource.data.event_id)).data.fin > request.time)
+          // 2. L'invité saisit un code qui existe vraiment pour cet événement
+          || (request.resource.data.canal == 'code'
+            && request.resource.data.statut == 'acceptee'
+            && request.resource.data.email == monEmail()
+            && get(/databases/$(database)/documents/codes/$(request.resource.data.code)).data.event_id
+               == request.resource.data.event_id)
+        );
+
+      // L'invité accepte ou refuse : seul le statut peut changer
+      allow update: if request.auth != null
+        && resource.data.email == monEmail()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut', 'repondu_at'])
+        && request.resource.data.statut in ['acceptee', 'refusee'];
+
+      // L'organisateur retire une invitation
+      allow delete: if request.auth != null && estOrganisateurDe(resource.data.event_id);
+    }
+
+    // ===== Codes d'invitation : codes/{code} =====
+    // Le code EST l'identifiant du document : le connaître suffit pour le lire (get),
+    // mais personne ne peut lister tous les codes (sauf les organisateurs, pour ceux de leur événement).
+    match /codes/{code} {
+      allow get: if request.auth != null;
+      allow list: if request.auth != null && estOrganisateurDe(resource.data.event_id);
+
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['event_id', 'created_by', 'created_at'])
+        && request.resource.data.created_by == request.auth.uid
+        && estOrganisateurDe(request.resource.data.event_id);
+
+      allow update: if false;
+      allow delete: if request.auth != null && estOrganisateurDe(resource.data.event_id);
+    }
+
+    // ===== Requête "collectionGroup" sur les participants =====
+    // Permet de retrouver TOUS les événements auxquels l'utilisateur a répondu
+    // (pour programmer ses rappels) avec une seule requête.
+    match /{path=**}/participants/{pid} {
+      allow read: if request.auth != null;
+    }
+  }
+}

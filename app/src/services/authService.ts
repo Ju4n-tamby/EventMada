@@ -11,12 +11,16 @@ export async function inscrire(username: string, email: string, password: string
     const uid = cred.user.uid;
 
     // c) Créer le document users/{uid} dans Firestore
-       await setDoc(doc(db, 'users', uid), {
-         username,
-         email,
-         created_at: serverTimestamp(),
-         preferences: []
-       });
+    await setDoc(doc(db, 'users', uid), {
+        username,
+        email: email.toLowerCase(),
+        created_at: serverTimestamp(),
+        preferences: {
+            theme: 'system',
+            notifications: true,
+            categories_favorites: []
+        }
+    });
 }
 
 // ===== 3. Connexion =====

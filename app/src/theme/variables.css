@@ -1,32 +1,80 @@
 /*
  * Couleurs de l'application (charte ITUniversity).
- * Ionic utilise ces variables dans tous ses composants :
+ * Ionic utilise les variables --ion-color-* dans tous ses composants :
  * <ion-button color="primary">, <ion-badge color="secondary">...
+ * Les variables --em-* sont celles d'EventMada (en-têtes bleus, feuilles, champs, boutons).
  */
 :root {
-  --ion-color-primary: #222e76;
-  --ion-color-primary-rgb: 34, 46, 118;
-  --ion-color-primary-contrast: #ffffff;
-  --ion-color-primary-contrast-rgb: 255, 255, 255;
-  --ion-color-primary-shade: #1e2868;
-  --ion-color-primary-tint: #384384;
+    /* ---------- Police ---------- */
+    --ion-font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  --ion-color-secondary: #76b729;
-  --ion-color-secondary-rgb: 118, 183, 41;
-  --ion-color-secondary-contrast: #000000;
-  --ion-color-secondary-contrast-rgb: 0, 0, 0;
-  --ion-color-secondary-shade: #68a124;
-  --ion-color-secondary-tint: #84be3e;
+    /* ---------- Ionic : couleurs de marque ---------- */
+    --ion-color-primary: #222e76;
+    --ion-color-primary-rgb: 34, 46, 118;
+    --ion-color-primary-contrast: #ffffff;
+    --ion-color-primary-contrast-rgb: 255, 255, 255;
+    --ion-color-primary-shade: #1e2868;
+    --ion-color-primary-tint: #384384;
+
+    --ion-color-secondary: #76b729;
+    --ion-color-secondary-rgb: 118, 183, 41;
+    --ion-color-secondary-contrast: #000000;
+    --ion-color-secondary-contrast-rgb: 0, 0, 0;
+    --ion-color-secondary-shade: #68a124;
+    --ion-color-secondary-tint: #84be3e;
+
+    /* ---------- EventMada : thème clair ---------- */
+    /* Accent ambre : uniquement sur fond bleu (sur blanc le contraste serait trop faible) */
+    --em-accent: #f5a524;
+
+    /* En-tête bleu */
+    --em-hero: linear-gradient(160deg, #141b52 0%, #222e76 50%, #343a94 100%);
+    --em-hero-text: #ffffff;
+    --em-hero-soft: rgba(255, 255, 255, 0.78);
+    --em-hero-glass: rgba(255, 255, 255, 0.14);
+    --em-hero-glass-bord: rgba(255, 255, 255, 0.22);
+    /* Halos flous derrière l'en-tête */
+    --em-blob-a: rgba(124, 108, 255, 0.55);
+    --em-blob-b: rgba(245, 165, 36, 0.24);
+
+    /* Feuille et champs */
+    --em-surface: #ffffff;
+    --em-champ: #f0f1f7;
+    --em-text: #1c1f33;
+    --em-muted: #5c6184;
+    --em-shadow-sheet: 0 -16px 48px rgba(10, 14, 50, 0.22);
+
+    /* Bouton principal (dégradé) */
+    --em-cta-from: #3d4fd0;
+    --em-cta-to: #222e76;
+    --em-cta-text: #ffffff;
+    --em-cta-shadow: 0 10px 24px rgba(34, 46, 118, 0.35);
+
+    --em-radius-sheet: 36px;
+    --em-radius-champ: 18px;
 }
 
-/* En mode sombre, le bleu marine est trop foncé : on l'éclaircit */
-@media (prefers-color-scheme: dark) {
-  :root {
+/* ---------- Thème sombre ---------- */
+:root.ion-palette-dark {
     --ion-color-primary: #8f9bea;
     --ion-color-primary-rgb: 143, 155, 234;
     --ion-color-primary-contrast: #000000;
     --ion-color-primary-contrast-rgb: 0, 0, 0;
     --ion-color-primary-shade: #7e88ce;
     --ion-color-primary-tint: #9aa5ec;
-  }
+
+    --em-hero: linear-gradient(160deg, #080b26 0%, #121846 55%, #1f2460 100%);
+    --em-blob-a: rgba(124, 108, 255, 0.38);
+    --em-blob-b: rgba(245, 165, 36, 0.14);
+
+    --em-surface: #161828;
+    --em-champ: #232638;
+    --em-text: #eceef8;
+    --em-muted: #9aa0c0;
+    --em-shadow-sheet: 0 -16px 48px rgba(0, 0, 0, 0.5);
+
+    --em-cta-from: #aab5f4;
+    --em-cta-to: #8f9bea;
+    --em-cta-text: #0b0f2e;
+    --em-cta-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
 }

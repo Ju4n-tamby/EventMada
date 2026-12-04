@@ -1,0 +1,172 @@
+/*
+ * Styles communs aux pages de réglages (menu principal + sous-pages).
+ * Toutes les classes commencent par "rg-" pour ne jamais entrer en conflit avec d'autres pages.
+ * Les couleurs viennent de variables.css : thème clair et sombre sont gérés automatiquement.
+ */
+
+.rg-contenu {
+    --background: var(--ion-background-color, #f7f8fc);
+}
+.rg-entete {
+    box-shadow: none;
+}
+.rg-entete ion-toolbar {
+    --background: var(--ion-background-color, #f7f8fc);
+    --color: var(--em-text, #1c1f33);
+    --border-color: transparent;
+}
+.rg-entete ion-title {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+/* Colonne de contenu */
+.rg-page {
+    display: grid;
+    gap: 20px;
+    padding: 4px 16px calc(32px + env(safe-area-inset-bottom));
+}
+
+/* Bandeau d'introduction (sous-pages) */
+.rg-intro {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px;
+    border-radius: 20px;
+    background:
+            radial-gradient(ellipse at 100% 0%, rgba(119, 111, 255, 0.28), transparent 48%),
+            linear-gradient(145deg, #141b52, #222e76 72%, #303b91);
+    color: #fff;
+    box-shadow: 0 10px 23px rgba(24, 34, 97, 0.16);
+}
+.rg-intro-icone {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.14);
+    font-size: 22px;
+}
+.rg-intro p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* Titre d'un groupe de lignes */
+.rg-titre {
+    margin: 0 0 8px 6px;
+    color: var(--ion-color-medium);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+/* Groupe de lignes (une carte) */
+.rg-liste {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    list-style: none;
+    border-radius: 18px;
+    background: var(--em-surface, #fff);
+    box-shadow: 0 6px 20px rgba(31, 39, 90, 0.07);
+}
+.rg-liste > li + li {
+    border-top: 1px solid rgba(var(--ion-color-primary-rgb), 0.08);
+}
+
+/* Une ligne : cliquable (button) ou simple affichage (div) */
+.rg-ligne {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 62px;
+    padding: 10px 14px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+}
+button.rg-ligne {
+    cursor: pointer;
+}
+button.rg-ligne:focus-visible {
+    outline: 2px solid var(--ion-color-primary);
+    outline-offset: -2px;
+}
+button.rg-ligne:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Pastille d'icône : la couleur vient de --teinte (fond = même couleur, très transparente) */
+.rg-icone {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    color: var(--teinte, var(--ion-color-primary));
+    font-size: 20px;
+}
+.rg-icone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--teinte, var(--ion-color-primary));
+    opacity: 0.14;
+}
+.rg-icone ion-icon {
+    position: relative;
+}
+
+.rg-texte {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+}
+.rg-texte strong {
+    color: var(--em-text, #1c1f33);
+    font-size: 14px;
+    font-weight: 600;
+}
+.rg-texte small {
+    color: var(--ion-color-medium);
+    font-size: 12px;
+    line-height: 1.4;
+}
+.rg-valeur {
+    flex: none;
+    color: var(--ion-color-medium);
+    font-size: 12px;
+    white-space: nowrap;
+}
+.rg-fleche {
+    flex: none;
+    color: var(--ion-color-medium);
+    font-size: 18px;
+}
+.rg-ligne.rg-danger .rg-texte strong {
+    color: var(--ion-color-danger);
+}
+
+/* Texte d'explication sous un groupe */
+.rg-note {
+    margin: 8px 6px 0;
+    color: var(--ion-color-medium);
+    font-size: 12px;
+    line-height: 1.5;
+}
